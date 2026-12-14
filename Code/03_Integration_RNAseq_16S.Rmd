@@ -154,6 +154,7 @@ rna   <- rna[samples, , drop = FALSE]
 
 ## create stratum of facility and Sex
 wmeta <- meta_fl |> dplyr::select(SubjectID, FamilyID, Facility, Sex)
+wmeta <- wmeta[match(samples, wmeta$SubjectID), , drop = FALSE]
 rownames(wmeta) <- NULL
 wmeta$Stratum <- interaction(wmeta$Facility,wmeta$Sex,drop=TRUE)
 
@@ -296,7 +297,7 @@ Ycor <- Y[, genes_id, drop = FALSE]
   
 res <- Hmisc::rcorr(
   as.matrix(cbind(Xcor, Ycor)),
-  type = "pearson"
+  type = "spearman"
 )
 
 R <- res$r[taxa_id, genes_id, drop = FALSE]
@@ -313,9 +314,9 @@ sig <- matrix(
   ncol = ncol(Q),
   dimnames = dimnames(Q)
 )
-sig[Q < 0.05]  <- "*"
-sig[Q < 0.01]  <- "**"
-sig[Q < 0.001] <- "***"
+sig[!is.na(Q) & Q < 0.05]  <- "*"
+sig[!is.na(Q) & Q < 0.01]  <- "**"
+sig[!is.na(Q) & Q < 0.001] <- "***"
 
 gene_symbol <- gene_anno$mgi_symbol[match(colnames(R), gene_anno$ensembl_gene_id)]
 colnames(R) <- colnames(P) <- colnames(Q) <- colnames(sig) <- gene_symbol
@@ -325,7 +326,7 @@ rownames(R) <- rownames(P) <- rownames(Q) <- rownames(sig) <- taxa_name
 
 ht <- Heatmap(
   R,
-  name = "Pearson r",
+  name = "Spearman r",
   col = circlize::colorRamp2(
     c(-1, 0, 1), c("#2166AC", "white", "#B2182B")),
   width = ncol(R) * unit(4, "mm"), 
@@ -352,6 +353,29 @@ pdf(file = paste0(out,"genus_gene_cor.pdf"), bg = "white",
     height = ComplexHeatmap:::height(p1) %>% as.numeric()/25.4, useDingbats = F)
 draw(p1)
 dev.off()
+
+```
+
+### KEGG enrichment of associtated genes
+```{r}
+kegg_associated <- unique(sub("\\..*$", "", genes_id))
+kegg_background <- unique(sub("\\..*$", "", colnames(Y)))
+kegg_mapping <- AnnotationDbi::select(org.Mm.eg.db, keys = kegg_background,
+                                    keytype = "ENSEMBL", columns = "ENTREZID")
+
+kegg_associated_entrez <- unique(na.omit(kegg_mapping$ENTREZID[kegg_mapping$ENSEMBL %in% kegg_associated]))
+kegg_bg_entrez <- unique(na.omit(kegg_mapping$ENTREZID))
+
+kegg_bp <- clusterProfiler::enrichKEGG(
+  gene = kegg_associated_entrez, universe = kegg_bg_entrez,
+  organism = "mmu", keyType = "ncbi-geneid", use_internal_data = FALSE,
+  pAdjustMethod = "BH", pvalueCutoff = 1, qvalueCutoff = 1,
+  minGSSize = 10, maxGSSize = 500
+)
+kegg_table <- as.data.frame(kegg_bp)
+
+write.table(kegg_table, file = paste0(out,"KEGG_result.tsv"),
+            sep = "\t", row.names = FALSE)
 
 ```
 
@@ -398,6 +422,7 @@ genus <- genus[samples, , drop = FALSE]
 rna   <- rna[samples, , drop = FALSE]
 
 wmeta <- meta_fi |> dplyr::select(SubjectID, FamilyID, Facility, Sex)
+wmeta <- wmeta[match(samples, wmeta$SubjectID), , drop = FALSE]
 rownames(wmeta) <- NULL
 
 wmeta$Stratum <- interaction(wmeta$Facility,wmeta$Sex,drop=TRUE)
@@ -541,7 +566,7 @@ Ycor <- Y[, genes_id, drop = FALSE]
   
 res <- Hmisc::rcorr(
   as.matrix(cbind(Xcor, Ycor)),
-  type = "pearson"
+  type = "spearman"
 )
 
 R <- res$r[taxa_id, genes_id, drop = FALSE]
@@ -558,9 +583,9 @@ sig <- matrix(
   ncol = ncol(Q),
   dimnames = dimnames(Q)
 )
-sig[Q < 0.05]  <- "*"
-sig[Q < 0.01]  <- "**"
-sig[Q < 0.001] <- "***"
+sig[!is.na(Q) & Q < 0.05]  <- "*"
+sig[!is.na(Q) & Q < 0.01]  <- "**"
+sig[!is.na(Q) & Q < 0.001] <- "***"
 
 gene_symbol <- gene_anno$mgi_symbol[match(colnames(R), gene_anno$ensembl_gene_id)]
 colnames(R) <- colnames(P) <- colnames(Q) <- colnames(sig) <- gene_symbol
@@ -570,7 +595,7 @@ rownames(R) <- rownames(P) <- rownames(Q) <- rownames(sig) <- taxa_name
 
 ht <- Heatmap(
   R,
-  name = "Pearson r",
+  name = "Spearman rho",
   col = circlize::colorRamp2(
     c(-1, 0, 1), c("#2166AC", "white", "#B2182B")),
   width = ncol(R) * unit(4, "mm"), 
@@ -600,6 +625,28 @@ dev.off()
 
 ```
 
+### KEGG enrichment of associtated genes
+```{r}
+kegg_associated <- unique(sub("\\..*$", "", genes_id))
+kegg_background <- unique(sub("\\..*$", "", colnames(Y)))
+kegg_mapping <- AnnotationDbi::select(org.Mm.eg.db, keys = kegg_background,
+                                    keytype = "ENSEMBL", columns = "ENTREZID")
+
+kegg_associated_entrez <- unique(na.omit(kegg_mapping$ENTREZID[kegg_mapping$ENSEMBL %in% kegg_associated]))
+kegg_bg_entrez <- unique(na.omit(kegg_mapping$ENTREZID))
+
+kegg_bp <- clusterProfiler::enrichKEGG(
+  gene = kegg_associated_entrez, universe = kegg_bg_entrez,
+  organism = "mmu", keyType = "ncbi-geneid", use_internal_data = FALSE,
+  pAdjustMethod = "BH", pvalueCutoff = 1, qvalueCutoff = 1,
+  minGSSize = 10, maxGSSize = 500
+)
+kegg_table <- as.data.frame(kegg_bp)
+
+write.table(kegg_table, file = paste0(out,"KEGG_result.tsv"),
+            sep = "\t", row.names = FALSE)
+
+```
 
 ## Sessioninfo
 
